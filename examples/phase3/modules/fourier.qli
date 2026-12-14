@@ -1,0 +1,6 @@
+//! QFT exported through the qsh ABI v1 example.
+use std::transform::qft;
+
+pub unitary fn forward[const n: Nat](register: Q<Bits<n>>) -> Q<Bits<n>> requires n >= 1 {
+    qft[n](register)
+}

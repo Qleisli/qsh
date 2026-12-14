@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  phase1:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      QLIRGO_VERSION: '0.3.1'
+      QLEISLI_VERSION: '0.3.1'
+      QLIRGO_ARCHIVE_SHA256: 296ae8994ef6f914adfb7ba1fe14cea33e5f6dbe12575e319d418f5d2ff6d850
+      QLEISLI_KERNEL_ARCHIVE_SHA256: a4150713708824b2b85f945ca910c5812aa5a2ea8da451a8ffee75818dbd9eab
+    steps:
+      # Checkout v7 supports the repository's SHA-256 object format.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Rust
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component rustfmt --component clippy
+          printf '%s\n' 'RUSTUP_TOOLCHAIN=1.99.1' >> "$GITHUB_ENV"
+
+      - name: Check Rust formatting, lints, and host behavior
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+
+      - name: Install qlirgo, Qleisli CLI, and matching native checker
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/qleisli-tools"
+          qlirgo="qlirgo-$QLIRGO_VERSION-x86_64-unknown-linux-musl"
+          kernel="qleisli-kernel-$QLEISLI_VERSION-x86_64-unknown-linux-gnu"
+          fetch() {
+            curl --proto '=https' --tlsv1.2 -fLsS --retry 3 --connect-timeout 15 --max-time 300 "$1" -o "$2"
+          }
+          mkdir -p "$tools"
+          cd "$tools"
+          fetch "https://github.com/MGYamada/qlirgo/releases/download/v$QLIRGO_VERSION/$qlirgo.tar.gz" "$qlirgo.tar.gz"
+          fetch "https://github.com/MGYamada/Qleisli/releases/download/v$QLEISLI_VERSION/$kernel.tar.gz" "$kernel.tar.gz"
+          printf '%s  %s\n' "$QLIRGO_ARCHIVE_SHA256" "$qlirgo.tar.gz" \
+            "$QLEISLI_KERNEL_ARCHIVE_SHA256" "$kernel.tar.gz" | sha256sum --check --strict
+          tar -xzf "$qlirgo.tar.gz" --no-same-owner
+          tar -xzf "$kernel.tar.gz" --no-same-owner
+          cargo install --locked --version "=$QLEISLI_VERSION" --root "$tools/cli" qleisli
+          printf '%s\n' "$tools/$qlirgo/bin" "$tools/cli/bin" >> "$GITHUB_PATH"
+          printf 'QLEISLI_KERNEL=%s\n' "$tools/$kernel/bin/qleisli-kernel" >> "$GITHUB_ENV"
+
+      - name: Check the qrate and run its documentation example
+        run: |
+          qlirgo metadata
+          qlirgo fmt --check
+          qlirgo check
+          qlirgo lint --lint-config lint.json --deny-warnings --deny-unmatched-scopes
+          qlirgo build
+          qlirgo doc --test
+
+      - name: Verify linking, batch preflight, and output parity with Qleisli
+        run: cargo test --locked -- --ignored
+
+      - name: Confirm validation left the checkout clean
+        run: test -z "$(git status --porcelain)"
