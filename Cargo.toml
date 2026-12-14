@@ -1,0 +1,29 @@
+[package]
+name = "qsh"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Batch shell for composing and running Qleisli programs"
+
+[dependencies]
+qleisli = "=0.3.1"
+serde = { version = "1", features = ["derive"] }
+toml = { version = "0.8", default-features = false, features = ["parse"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1", features = ["fs"] }
+
+[[bin]]
+name = "qsh"
+path = "cli/main.rs"
+
+[[test]]
+name = "phase1"
+path = "cli/tests/phase1.rs"
+
+[[test]]
+name = "phase3"
+path = "cli/tests/phase3.rs"

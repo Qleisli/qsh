@@ -1,0 +1,1 @@
+qprepare 2 | qft | qmeasure | qrun

@@ -1,0 +1,26 @@
+//! Register preparation and measurement for qsh batch programs.
+use std::state::init0;
+use std::structure::{consume_empty, empty};
+
+/// Allocate `n` fresh qubits in the all-zero basis state.
+pub isometry fn prepare_zero[const n: Nat]() -> Q<Bits<n>> {
+    if static n == 0 {
+        empty()
+    } else {
+        let prefix = prepare_zero[n - 1]();
+        put_bit[n, n - 1](init0(), prefix)
+    }
+}
+
+/// Measure every qubit in the Z basis, in register coordinate order.
+pub observe fn measure_all[const n: Nat](register: Q<Bits<n>>) -> Bits<n> {
+    if static n == 0 {
+        consume_empty(register);
+        empty_bits()
+    } else {
+        let (first, rest) = take_bit[n, 0](register);
+        let bit = measure_z(first);
+        let bits = measure_all[n - 1](rest);
+        prepend_bit[n - 1](bit, bits)
+    }
+}

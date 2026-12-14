@@ -1,0 +1,12 @@
+abi-version = 1
+
+[[modules]]
+name = "fourier"
+source = "modules/fourier.qli"
+
+[[modules.exports]]
+name = "forward"
+role = "transform"
+effect = "unitary"
+min-qubits = 1
+max-qubits = 3

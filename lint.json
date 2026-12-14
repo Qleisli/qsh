@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "settings": [
+    {"kind": "group", "id": "complexity", "level": "warn"},
+    {"kind": "group", "id": "idiom", "level": "warn"},
+    {"kind": "group", "id": "resource", "level": "warn"}
+  ]
+}
